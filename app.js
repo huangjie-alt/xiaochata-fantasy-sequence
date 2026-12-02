@@ -7,6 +7,8 @@
   const isAnswer = (value) => Number.isInteger(value) && value >= 0 && value < 4;
   let state = load();
   let toastTimeout;
+  let resultArtRun = 0;
+  let posterZoomed = false;
 
   function load() {
     try {
@@ -121,11 +123,17 @@
       const number = document.createElement('strong');
       const name = document.createElement('span');
       const details = document.createElement('p');
+      const expanded = document.createElement('details');
+      const summary = document.createElement('summary');
+      const scene = document.createElement('p');
       number.textContent = '序列 ' + rank.rank;
       name.textContent = rank.title;
       details.textContent = (rank.potion ? '晋升魔药「' + rank.potion + '」。' : '') + rank.power + ' '
         + (index === 0 ? path.insight : styles[scoreRound(index, state.completed[index])].scene);
-      item.append(number, name, details);
+      summary.textContent = '查看使用场景与破解';
+      scene.textContent = rank.scene + '\n发动代价：' + rank.cost + '\n对手怎么破解：' + rank.release;
+      expanded.append(summary, scene);
+      item.append(number, name, details, expanded);
       history.append(item);
     }
   }
@@ -136,8 +144,9 @@
     $('result-intro').textContent = nextRank
       ? path.name + '途径 · 第 ' + (round + 1) + ' 轮结算' + (rank.rank === 5 ? ' · 权能发生质变' : '')
       : path.name + '途径 · 登临神座 · 10 轮已完成';
-    renderNameplate(rank);
+    renderResultArt(path, rank);
     $('result-power').textContent = rank.power;
+    $('result-scene').textContent = rank.scene;
     $('result-scope').textContent = rank.scope;
     $('result-cost').textContent = rank.cost;
     $('result-release').textContent = rank.release;
@@ -151,19 +160,48 @@
     renderArchive(path, round);
     show('result', 'result-heading');
   }
-  function renderNameplate(rank) {
-    const image = $('result-nameplate');
-    const caption = $('nameplate-caption');
-    image.alt = rank.subtitle + ' · ' + rank.name + ' · ' + rank.motto;
-    try {
-      image.src = window.drawAscensionPoster(rank).toDataURL('image/png');
-      caption.textContent = '专属序列名牌，可直接截图或保存原图';
-      $('save').disabled = false;
-    } catch {
-      image.removeAttribute('src');
-      caption.textContent = image.alt;
-      $('save').disabled = true;
+  function renderResultArt(path, rank) {
+    const invocation = ++resultArtRun;
+    const isGod = rank.rank === 0;
+    $('pathway-result').hidden = !isGod;
+    const views = [{
+      image: $('result-nameplate'), caption: $('nameplate-caption'), save: $('save'),
+      alt: rank.subtitle + ' · ' + rank.name + ' · ' + rank.motto,
+      label: '专属人物卡', render: art => window.drawAscensionPoster(rank, art),
+      ready: '可直接截图，或保存 1080 × 1440 PNG。',
+    }];
+    if (isGod) {
+      views.push({
+        image: $('pathway-image'), caption: $('pathway-caption'), save: $('save-pathway'),
+        alt: path.name + '途径完整图鉴，从序列 9 到序列 0 的权能和魔药',
+        label: '完整途径图鉴', render: art => window.drawPathOverview(path, art),
+        ready: '图鉴含十阶权能、晋升魔药与神权边界，可放大或下载原图。',
+      });
     }
+    for (const view of views) {
+      view.image.alt = view.alt;
+      view.image.hidden = true;
+      view.image.removeAttribute('src');
+      view.save.disabled = true;
+      view.caption.textContent = '正在生成' + view.label + '…';
+    }
+    function setImages(art, allowWithoutArt = false) {
+      if (invocation !== resultArtRun || !state.atResult) return;
+      for (const view of views) {
+        if (art || allowWithoutArt) {
+          try {
+            view.image.src = view.render(art).toDataURL('image/png');
+            view.image.hidden = false;
+            view.caption.textContent = view.ready;
+            view.save.disabled = false;
+            continue;
+          } catch { /* Keep textual results visible if canvas or image decoding fails. */ }
+        }
+        view.caption.textContent = view.label + '暂未载入。刷新页面后可重新生成。';
+      }
+    }
+    if (typeof Image !== 'function') setImages(null, true);
+    else window.loadAscensionArt(rank).then(art => setImages(art), () => setImages(null));
   }
 
   $('start').addEventListener('click', () => state.atResult ? renderResult() : renderQuestion());
@@ -207,7 +245,8 @@
     const { path, rank } = current();
     const lines = [
       '我在小岔的平行人生解锁了【' + path.name + '途径 · 序列 ' + rank.rank + ' · ' + rank.name + '】',
-      '名牌铭文：' + rank.motto, '作用范围：' + rank.scope, '权能：' + rank.power, '代价：' + rank.cost, '破解条件：' + rank.release,
+      '名牌铭文：' + rank.motto, '作用范围：' + rank.scope, '权能：' + rank.power,
+      '一对一使用场景：' + rank.scene, '代价：' + rank.cost, '破解条件：' + rank.release,
     ];
     const nextRank = path.ranks[10 - rank.rank];
     if (nextRank) lines.push('晋升魔药：「' + nextRank.potion + '」');
@@ -229,16 +268,36 @@
       toast(copied ? '结果文案已复制' : '复制未成功，可保存或截屏结果图');
     }
   });
-  $('save').addEventListener('click', () => {
-    if ($('save').disabled) return;
-    const { rank } = current();
-    const image = $('result-nameplate');
+  function setPosterZoom(zoomed) {
+    posterZoomed = zoomed;
+    $('poster-frame').setAttribute('data-zoomed', String(zoomed));
+    $('poster-frame').scrollTop = 0;
+    $('poster-frame').scrollLeft = 0;
+    $('poster-zoom').textContent = zoomed ? '适应屏幕' : '放大看字';
+    $('poster-zoom').setAttribute('aria-pressed', String(zoomed));
+  }
+  function openPoster(isPathway) {
+    if ($(isPathway ? 'save-pathway' : 'save').disabled) return;
+    const { rank, path } = current();
+    const image = $(isPathway ? 'pathway-image' : 'result-nameplate');
+    const dialog = $('poster-dialog');
+    $('poster-dialog-title').textContent = isPathway ? path.name + '途径图鉴' : rank.name + '人物卡';
+    $('poster-dialog-help').textContent = isPathway
+      ? '点「放大看字」后可拖动阅读，或下载 1500 × 2250 原图。'
+      : '可直接截图、长按保存，或下载 1080 × 1440 原图。';
+    $('poster-zoom').hidden = !isPathway;
+    dialog.classList.toggle('poster-dialog--overview', isPathway);
+    setPosterZoom(false);
     $('poster-image').src = image.src;
     $('poster-image').alt = image.alt;
     $('poster-download').href = image.src;
-    $('poster-download').download = rank.path + '途径-序列' + rank.rank + '-' + rank.name + '.png';
-    if (!$('poster-dialog').open) $('poster-dialog').showModal();
-  });
+    $('poster-download').download = isPathway
+      ? path.name + '途径-完整图鉴.png' : rank.path + '途径-序列' + rank.rank + '-' + rank.name + '.png';
+    if (!dialog.open) dialog.showModal();
+  }
+  $('save').addEventListener('click', () => openPoster(false));
+  $('save-pathway').addEventListener('click', () => openPoster(true));
+  $('poster-zoom').addEventListener('click', () => setPosterZoom(!posterZoomed));
   $('close-poster').addEventListener('click', () => $('poster-dialog').close());
 
   renderHome();
