@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111126">
+  <meta name="description" content="12 条原创魔幻途径，每 12 题解锁一张序列卡，从序列 9 自选是否晋升至序列 0。">
+  <title>穿越到魔幻世界，测测你的序列天赋｜小岔的平行人生</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="stage-lore.js" defer></script>
+  <script src="paths.js" defer></script>
+  <script src="rounds.js" defer></script>
+  <script src="poster.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page-noise" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-seal" aria-hidden="true">岔</span><span>小岔的平行人生<small>支线档案员小岔</small></span></div>
+    <span class="volume">异界档案</span>
+  </header>
+  <main id="main">
+    <section id="home" class="screen home" aria-labelledby="home-title">
+      <div class="home-copy">
+        <h1 id="home-title">门已开启。<br>你的<span>途径</span>，<br>尚未命名。</h1>
+        <p class="intro">答完 <strong>12 道题</strong>，从 12 条原创途径中解锁你的序列 9 和专属名牌。饮下下一瓶魔药，继续挑战序列 5 的质变，直到序列 0 的神座。</p>
+        <div class="home-actions"><button id="start" class="button button-primary" type="button">进入异界</button><span id="home-progress">全程最多 120 题<br>序列 0 解锁完整路径档案</span></div>
+        <p class="small-note">无需登录 · 进度保存在本机<br>架空故事测试，仅供娱乐。</p>
+      </div>
+      <div class="portal-wrap" aria-hidden="true"><div class="portal-ring ring-one"></div><div class="portal-ring ring-two"></div><div class="portal-core"><div class="portal-moon"></div><div class="portal-gate"></div><div class="portal-path"></div><span class="portal-glyph">✦</span></div></div>
+    </section>
+    <section id="quiz" class="screen quiz hidden" aria-labelledby="question" hidden>
+      <div class="quiz-top"><div><span class="eyebrow" id="chapter"></span><h2 class="quiz-heading" id="chapter-title"></h2></div></div>
+      <div class="progress-label"><span id="progress-label"></span><span id="progress-percent"></span></div>
+      <div id="progress" class="progress-track" role="progressbar" aria-label="本轮答题进度" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"><span id="progress-fill"></span></div>
+      <article class="question-card">
+        <div class="question-mark"><span id="question-index">01</span><span id="question-scene"></span></div>
+        <p id="chapter-intro" class="question-hint"></p>
+        <h2 id="question" tabindex="-1"></h2>
+        <div id="options" class="options" role="group" aria-labelledby="question"></div>
+      </article>
+      <div class="quiz-actions"><button id="back" class="button button-ghost" type="button">上一题</button><button id="next" class="button button-primary" type="button" disabled>下一题</button></div>
+      <div class="quiet-actions"><button id="pause-quiz" class="button button-ghost" type="button">保存进度并返回</button></div>
+    </section>
+    <section id="result" class="screen result hidden" aria-labelledby="result-heading" hidden>
+      <div class="result-intro"><h2 id="result-heading" tabindex="-1"></h2><p id="result-intro"></p></div>
+      <figure class="nameplate">
+        <img id="result-nameplate" width="1080" height="1440" alt="">
+        <figcaption id="nameplate-caption" class="nameplate-caption"></figcaption>
+      </figure>
+      <div class="result-actions nameplate-actions"><button id="save" class="button button-outline" type="button">保存 3:4 名牌</button><button id="copy" class="button button-ghost" type="button">复制结果文案</button></div>
+      <section id="promotion" class="power-lore">
+        <h3 id="potion-title"></h3><p id="potion-note" class="power-lore-ability"></p>
+        <div class="promotion-actions"><button id="drink" class="button button-primary" type="button"></button><button id="pause-result" class="button button-ghost" type="button">暂留本序列</button></div>
+      </section>
+      <section class="power-lore" aria-labelledby="lore-heading">
+        <h3 id="lore-heading">权能与代价</h3><p id="result-power" class="power-lore-ability"></p>
+        <div class="power-lore-grid"><div><strong>作用范围</strong><p id="result-scope"></p></div><div><strong>发动代价</strong><p id="result-cost"></p></div><div><strong>破解条件</strong><p id="result-release"></p></div></div>
+      </section>
+      <section class="result-detail" id="archive" aria-labelledby="archive-heading">
+        <div class="detail-heading"><h3 id="archive-heading">本轮记录</h3><span id="archive-code"></span></div>
+        <p id="result-insight" class="archive-insight"></p>
+        <p id="full-analysis" class="archive-insight" hidden></p>
+        <ol id="rank-history" class="rank-history" hidden></ol>
+      </section>
+      <div class="quiet-actions"><button id="restart" class="button button-ghost" type="button">重新测试</button></div>
+    </section>
+  </main>
+  <footer class="footer"><span>小岔的平行人生 · 异界序列档案</span></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="poster-dialog" class="poster-dialog">
+    <div class="dialog-head"><strong>你的序列名牌</strong><button id="close-poster" type="button">关闭</button></div>
+    <p>可直接截图，长按保存到手机，或下载 1080 × 1440 原图。</p>
+    <img id="poster-image" alt="你的异界序列名牌"><a id="poster-download" class="button button-primary" download>下载 PNG</a>
+  </dialog>
+</body>
+</html>
