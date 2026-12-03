@@ -12,7 +12,7 @@
   <script src="paths.js?v=9" defer></script>
   <script src="rounds.js" defer></script>
   <script src="poster.js?v=9" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="app.js?v=9-cards" defer></script>
 </head>
 <body>
   <div class="page-noise" aria-hidden="true"></div>
@@ -45,6 +45,11 @@
     </section>
     <section id="result" class="screen result hidden" aria-labelledby="result-heading" hidden>
       <div class="result-intro"><h2 id="result-heading" tabindex="-1"></h2><p id="result-intro"></p></div>
+      <figure class="nameplate">
+        <img id="result-nameplate" width="1080" height="1440" alt="" hidden>
+        <figcaption id="nameplate-caption" class="nameplate-caption" role="status"></figcaption>
+      </figure>
+      <div class="result-actions nameplate-actions"><button id="save" class="button button-outline" type="button" disabled>保存 3:4 人物卡</button><button id="copy" class="button button-ghost" type="button">复制结果文案</button></div>
       <section id="pathway-result" class="pathway-result" aria-labelledby="pathway-poster-title" hidden>
         <h3 id="pathway-poster-title">我的完整途径图鉴</h3>
         <figure class="pathway-sheet">
@@ -53,11 +58,6 @@
         </figure>
         <div class="result-actions nameplate-actions"><button id="save-pathway" class="button button-primary" type="button" disabled>放大或保存途径图鉴</button></div>
       </section>
-      <figure class="nameplate">
-        <img id="result-nameplate" width="1080" height="1440" alt="" hidden>
-        <figcaption id="nameplate-caption" class="nameplate-caption" role="status"></figcaption>
-      </figure>
-      <div class="result-actions nameplate-actions"><button id="save" class="button button-outline" type="button" disabled>保存 3:4 人物卡</button><button id="copy" class="button button-ghost" type="button">复制结果文案</button></div>
       <section class="power-lore" aria-labelledby="lore-heading">
         <h3 id="lore-heading">序列技能</h3>
         <div id="weapon-lore" class="weapon-lore" hidden>

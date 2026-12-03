@@ -239,6 +239,7 @@
     const views = [{
       image: $('result-nameplate'), caption: $('nameplate-caption'), save: $('save'),
       alt: rank.subtitle + ' · ' + rank.name + ' · ' + rank.brief + ' · 代价 ' + rank.cardCost,
+      source: './cards/' + rank.id + '.png',
       label: '专属人物卡', render: art => window.drawAscensionPoster(rank, art),
       ready: '可直接截图，或保存 1080 × 1440 PNG。',
     }];
@@ -255,25 +256,41 @@
       view.image.hidden = true;
       view.image.removeAttribute('src');
       view.save.disabled = true;
-      view.caption.textContent = '正在生成' + view.label + '…';
+      view.caption.textContent = (view.source ? '正在加载' : '正在生成') + view.label + '…';
     }
-    function setImages(art, allowWithoutArt = false) {
-      if (invocation !== resultArtRun || !state.atResult) return;
-      for (const view of views) {
-        if (art || allowWithoutArt) {
-          try {
-            view.image.src = view.render(art).toDataURL('image/png');
-            view.image.hidden = false;
-            view.caption.textContent = view.ready;
-            view.save.disabled = false;
-            continue;
-          } catch { /* Keep textual results visible if canvas or image decoding fails. */ }
+
+    let artwork;
+    const isCurrentResult = () => invocation === resultArtRun && state.atResult;
+    function reveal(view) {
+      view.image.hidden = false;
+      view.caption.textContent = view.ready;
+      view.save.disabled = false;
+    }
+
+    async function loadView(view) {
+      if (view.source && typeof view.image.decode === 'function') {
+        try {
+          view.image.src = view.source;
+          await view.image.decode();
+          if (isCurrentResult()) reveal(view);
+          return;
+        } catch { /* Draw the card locally if its published PNG cannot be loaded. */ }
+      }
+      if (!isCurrentResult()) return;
+      try {
+        if (typeof Image === 'function' && !artwork) artwork = window.loadAscensionArt(rank);
+        const art = artwork ? await artwork : null;
+        if (isCurrentResult()) {
+          view.image.src = view.render(art).toDataURL('image/png');
+          reveal(view);
         }
-        view.caption.textContent = view.label + '暂未载入。刷新页面后可重新生成。';
+      } catch {
+        if (!isCurrentResult()) return;
+        view.image.removeAttribute('src');
+        view.caption.textContent = view.label + '暂未载入。刷新页面后可以重试。';
       }
     }
-    if (typeof Image !== 'function') setImages(null, true);
-    else window.loadAscensionArt(rank).then(art => setImages(art), () => setImages(null));
+    for (const view of views) loadView(view);
   }
 
   $('start').addEventListener('click', () => state.atResult ? renderResult() : renderQuestion());
