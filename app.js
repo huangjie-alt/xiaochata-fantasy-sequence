@@ -101,6 +101,22 @@
     const round = state.completed.length - 1;
     return { path, round, rank: path.ranks[round] };
   }
+  function skillDetails(rank) {
+    const lines = [];
+    if (rank.weapon) {
+      lines.push('专属武器「' + rank.weapon.name + '」');
+      if (rank.weapon.acquisition) lines.push(rank.weapon.acquisition);
+    }
+    for (const skill of rank.skills) {
+      lines.push(skill.type + '【' + skill.name + '】' + skill.ability);
+      lines.push('场景：' + skill.scene);
+    }
+    lines.push('代价：' + rank.cost);
+    if (rank.release) lines.push('破解条件：' + rank.release);
+    if (rank.kingdom) lines.push('神国「' + rank.kingdom.name + '」' + rank.kingdom.description);
+    if (rank.wide) lines.push('大范围使用：' + rank.wide);
+    return lines;
+  }
   function renderArchive(path, round) {
     const full = round === ROUND_COUNT - 1;
     $('archive-heading').textContent = full ? '完整路径档案' : '本轮记录';
@@ -128,33 +144,65 @@
       const scene = document.createElement('p');
       number.textContent = '序列 ' + rank.rank;
       name.textContent = rank.title;
-      details.textContent = (rank.potion ? '晋升魔药「' + rank.potion + '」。' : '') + '【' + rank.powerName + '】' + rank.power + ' '
-        + (index === 0 ? path.insight : styles[scoreRound(index, state.completed[index])].scene);
-      summary.textContent = '查看使用场景与破解';
-      scene.textContent = rank.scene + '\n发动代价：' + rank.cost + '\n对手怎么破解：' + rank.release;
+      details.textContent = rank.brief + (rank.nextPotion ? ' · 下一瓶魔药「' + rank.nextPotion + '」' : ' · 神国「' + rank.kingdom.name + '」');
+      summary.textContent = '查看这一阶的完整档案';
+      scene.textContent = [...skillDetails(rank), index === 0 ? path.insight : styles[scoreRound(index, state.completed[index])].scene].join('\n');
       expanded.append(summary, scene);
       item.append(number, name, details, expanded);
       history.append(item);
     }
   }
   function renderLore(path, rank) {
-    const combat = rank.rank <= 5;
+    const combat = rank.rank <= 6;
+    $('weapon-lore').hidden = !rank.weapon;
+    $('weapon-heading').textContent = rank.weapon ? '专属武器 · ' + rank.weapon.name : '';
+    $('result-weapon').textContent = rank.weapon?.acquisition || '';
+    $('result-weapon').hidden = !rank.weapon?.acquisition;
     $('result-power-name').textContent = '【' + rank.powerName + '】';
+    $('result-skill-type').textContent = rank.skills[0].type;
     $('result-power').textContent = rank.power;
     $('result-scene-heading').textContent = combat ? '一对一实战场景' : '使用场景';
     $('result-scene').textContent = rank.scene;
     $('result-scope').textContent = rank.wide ? '一对一决斗 · 特定条件下可大范围使用' : rank.scope;
     $('result-cost').textContent = rank.cost;
     $('result-release').textContent = rank.release;
-    $('divine-lore').hidden = !rank.divinity;
-    $('result-divinity').textContent = rank.divinity || '';
+    $('result-release-row').hidden = !rank.release;
+    $('divine-lore').hidden = !rank.kingdom;
     $('kingdom-heading').textContent = rank.kingdom ? '神国 · ' + rank.kingdom.name : '神国';
     $('result-kingdom').textContent = rank.kingdom?.description || '';
     $('wide-lore').hidden = !rank.wide;
     $('result-wide').textContent = rank.wide || '';
+    const extras = rank.skills.slice(1).map(skill => {
+      const block = document.createElement('section');
+      block.className = 'extra-skill';
+      const title = document.createElement('h4');
+      title.className = 'skill-name';
+      title.textContent = '【' + skill.name + '】';
+      const type = document.createElement('span');
+      type.className = 'skill-type';
+      type.textContent = skill.type;
+      title.append(type);
+      const power = document.createElement('p');
+      power.className = 'power-lore-ability';
+      power.textContent = skill.ability;
+      const scene = document.createElement('p');
+      scene.className = 'extra-skill-scene';
+      scene.textContent = skill.scene;
+      block.append(title, power, scene);
+      return block;
+    });
+    $('extra-skills').replaceChildren(...extras);
+    $('extra-skills').hidden = extras.length === 0;
     $('path-symbolism').textContent = path.symbolism;
     $('path-roots').open = false;
-    const branches = path.branches.map(({ name, description }) => {
+    const milestones = [
+      ['序列 9 · 初次觉醒', path.ranks[0].brief],
+      ['序列 6 · 初次进攻', path.ranks[3].brief],
+      ['序列 5 · 权能质变', path.ranks[4].brief],
+      ['序列 3 · 获得专属武器', path.weapon.name],
+      ['序列 0 · 神座', path.ranks[9].name + ' · ' + path.ranks[9].kingdom.name],
+    ];
+    const branches = milestones.map(([name, description]) => {
       const item = document.createElement('div');
       const term = document.createElement('dt');
       const definition = document.createElement('dd');
@@ -190,16 +238,16 @@
     $('pathway-result').hidden = !isGod;
     const views = [{
       image: $('result-nameplate'), caption: $('nameplate-caption'), save: $('save'),
-      alt: rank.subtitle + ' · ' + rank.name + ' · ' + rank.motto,
+      alt: rank.subtitle + ' · ' + rank.name + ' · ' + rank.brief + ' · 代价 ' + rank.cardCost,
       label: '专属人物卡', render: art => window.drawAscensionPoster(rank, art),
       ready: '可直接截图，或保存 1080 × 1440 PNG。',
     }];
     if (isGod) {
       views.push({
         image: $('pathway-image'), caption: $('pathway-caption'), save: $('save-pathway'),
-        alt: path.name + '途径完整图鉴，从序列 9 到序列 0 的权能和魔药',
+        alt: path.name + '途径完整图鉴，从序列 9 到序列 0 的技能、代价、魔药与专属武器进阶',
         label: '完整途径图鉴', render: art => window.drawPathOverview(path, art),
-        ready: '图鉴含十阶权能、晋升魔药与神权边界，可放大或下载原图。',
+        ready: '图鉴含十阶技能、晋升魔药、代价与武器成长，可放大或下载原图。',
       });
     }
     for (const view of views) {
@@ -270,16 +318,10 @@
     const lines = [
       '我在小岔的平行人生解锁了【' + path.name + '途径 · 序列 ' + rank.rank + ' · ' + rank.name + '】',
       '名牌铭文：' + rank.motto, '作用范围：' + $('result-scope').textContent,
-      '权能【' + rank.powerName + '】：' + rank.power,
-      $('result-scene-heading').textContent + '：' + rank.scene, '代价：' + rank.cost, '破解条件：' + rank.release,
+      ...skillDetails(rank),
     ];
-    const nextRank = path.ranks[10 - rank.rank];
-    if (nextRank) lines.push('晋升魔药：「' + nextRank.potion + '」');
-    if (rank.divinity) {
-      lines.push('神权：' + rank.divinity, '神国「' + rank.kingdom.name + '」：' + rank.kingdom.description);
-      if (rank.wide) lines.push('大范围使用：' + rank.wide);
-      lines.push($('full-analysis').textContent);
-    }
+    if (rank.nextPotion) lines.push('晋升魔药「' + rank.nextPotion + '」');
+    if (rank.kingdom) lines.push($('full-analysis').textContent);
     lines.push('12 条原创魔幻途径 · 趣味测试，仅供娱乐。');
     try {
       await navigator.clipboard.writeText(lines.join('\n'));

@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#111126">
   <meta name="description" content="12 条原创魔幻途径，每 12 题解锁一张序列卡，从序列 9 自选是否晋升至序列 0。">
   <title>穿越到魔幻世界，测测你的序列天赋｜小岔的平行人生</title>
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
   <script src="stage-lore.js" defer></script>
-  <script src="path-lore.js?v=8" defer></script>
-  <script src="paths.js?v=8" defer></script>
+  <script src="path-lore.js?v=9" defer></script>
+  <script src="paths.js?v=9" defer></script>
   <script src="rounds.js" defer></script>
-  <script src="poster.js" defer></script>
-  <script src="app.js?v=8" defer></script>
+  <script src="poster.js?v=9" defer></script>
+  <script src="app.js?v=9" defer></script>
 </head>
 <body>
   <div class="page-noise" aria-hidden="true"></div>
@@ -59,17 +59,21 @@
       </figure>
       <div class="result-actions nameplate-actions"><button id="save" class="button button-outline" type="button" disabled>保存 3:4 人物卡</button><button id="copy" class="button button-ghost" type="button">复制结果文案</button></div>
       <section class="power-lore" aria-labelledby="lore-heading">
-        <h3 id="lore-heading">序列权能</h3>
-        <h4 id="result-power-name" class="skill-name"></h4><p id="result-power" class="power-lore-ability"></p>
+        <h3 id="lore-heading">序列技能</h3>
+        <div id="weapon-lore" class="weapon-lore" hidden>
+          <h4 id="weapon-heading"></h4><p id="result-weapon"></p>
+        </div>
+        <h4 class="skill-name"><span id="result-power-name"></span><span id="result-skill-type" class="skill-type"></span></h4>
+        <p id="result-power" class="power-lore-ability"></p>
         <div class="duel-scene"><h4 id="result-scene-heading">使用场景</h4><p id="result-scene"></p></div>
-        <div class="power-lore-grid"><div><strong>作用范围</strong><p id="result-scope"></p></div><div><strong>发动代价</strong><p id="result-cost"></p></div><div><strong>对手怎么破解</strong><p id="result-release"></p></div></div>
+        <div id="extra-skills" hidden></div>
+        <div class="power-lore-grid"><div><strong>作用范围</strong><p id="result-scope"></p></div><div><strong>发动代价</strong><p id="result-cost"></p></div><div id="result-release-row" hidden><strong>对手怎么破解</strong><p id="result-release"></p></div></div>
         <div id="divine-lore" class="divine-lore" hidden>
-          <section aria-labelledby="divinity-heading"><h4 id="divinity-heading">神权</h4><p id="result-divinity"></p></section>
           <section aria-labelledby="kingdom-heading"><h4 id="kingdom-heading">神国</h4><p id="result-kingdom"></p></section>
           <section id="wide-lore" aria-labelledby="wide-heading" hidden><h4 id="wide-heading">大范围使用</h4><p id="result-wide"></p></section>
         </div>
         <details class="path-roots" id="path-roots">
-          <summary>途径象征与权柄来源</summary>
+          <summary>途径象征与晋升节点</summary>
           <p id="path-symbolism"></p><dl id="path-branches"></dl>
         </details>
       </section>

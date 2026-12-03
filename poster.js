@@ -10,20 +10,6 @@
   const sans = '"Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif';
   const serif = '"Songti SC", SimSun, "Noto Serif CJK SC", "Microsoft YaHei UI", serif';
   const numerals = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-  const objects = {
-    fate: ['岔线签', '迟判封蜡', '命运之矛'],
-    death: ['余音珠', '白墓印', '末钟'],
-    renewal: ['护盾残片', '留根印', '黎明原芽'],
-    stars: ['星标', '北极旗珀', '万象定标'],
-    time: ['余秒沙漏', '分刻折盘', '第零刻'],
-    flame: ['旧焰炉心', '风焰帘珠', '恒星炉胆'],
-    frost: ['静霜印', '冬樽银盐', '极冬律核'],
-    shadow: ['影界薄幕', '无形落幕', '无昼幕心'],
-    dream: ['梦页', '醒标', '同梦织心'],
-    thunder: ['引响晶露', '回鸣印', '初雷无响'],
-    mirror: ['反光印', '原镜', '千面回光'],
-    pledge: ['证印', '旧约双页', '见证明约'],
-  };
   const loadedArt = new Map();
 
   function createCanvas(width, height) {
@@ -300,13 +286,19 @@
 
   function num(rank) { return String(rank).padStart(2, '0'); }
 
+  function mainEffect(rank) {
+    const ability = rank.skills[0].ability;
+    return ability.split(/[。！？]/u).map(sentence => sentence.trim())
+      .find(sentence => sentence && !/^质变/u.test(sentence)) || ability;
+  }
+
   window.drawAscensionPoster = function (rank, artwork) {
     const [canvas, ctx] = createCanvas(1080, 1440);
     const advanced = rank.rank <= 5;
     const divine = rank.rank === 0;
     background(ctx, 1080, 1440, rank.color, rank.pathIndex * 41 + rank.rank * 19);
     const art = { x: 50, y: 132, width: 980, height: 1190 };
-    if (artwork && divine) divinePortrait(ctx, artwork, art.x, 262, art.width, 882);
+    if (artwork && divine) divinePortrait(ctx, artwork, art.x, 262, art.width, 825);
     else if (artwork) crop(ctx, artwork, art.x, art.y, art.width, art.height,
       { focus: 0.25, zoom: 1 + (9 - rank.rank) * 0.009 });
     else artFallback(ctx, rank, art.x, art.y, art.width, art.height);
@@ -337,17 +329,27 @@
       diamond(ctx, 975, iconY, divine ? 10 : 7, bright);
     }
 
-    cartouche(ctx, 127, 1143, 826, 180, advanced);
-    sigil(ctx, rank, 192, 1231, 35, { sparse: true });
-    sigil(ctx, rank, 888, 1231, 35, { sparse: false });
-    text(ctx, rank.path + ' 途径', 540, 1206, 53, bright,
-      { align: 'center', weight: 700, font: serif, width: 594 });
-    divider(ctx, 395, 1226, 290);
-    text(ctx, '「' + rank.motto + '」', 540, 1274, 32, paper,
-      { align: 'center', font: serif, width: 560 });
+    cartouche(ctx, 111, 1067, 858, 260, advanced);
+    diamond(ctx, 188, 1106, 8);
+    diamond(ctx, 892, 1106, 8);
+    text(ctx, rank.path + '途径', 540, 1116, 41, bright,
+      { align: 'center', weight: 700, font: serif, width: 620 });
+    divider(ctx, 202, 1133, 676);
+    text(ctx, rank.brief, 540, 1172, 36, bright, { align: 'center', weight: 650, width: 696 });
+    lines(ctx, mainEffect(rank), 728, 26, 2).forEach((line, index) => {
+      text(ctx, line, 540, 1205 + 30 * index, 26, paper, { align: 'center' });
+    });
+    text(ctx, '代价 · ' + rank.cardCost, 540, 1269, 29, paper, { align: 'center', width: 710 });
+    const cardDetails = [
+      rank.weapon && '武器 · ' + rank.weapon.name,
+      divine ? '神国 · ' + rank.kingdom.name : '魔药 · ' + rank.nextPotion,
+    ].filter(Boolean).join('    /    ');
+    text(ctx, cardDetails, 540, 1306, 27, gold, { align: 'center', width: 710 });
     text(ctx, '小岔的平行人生', 150, 95, 23, muted, { weight: 700 });
     text(ctx, '异界序列档案', 930, 95, 23, muted, { align: 'right', weight: 700 });
-    const note = divine ? '神座 · ' + rank.scope : rank.tier + ' · ' + rank.scope;
+    const note = divine
+      ? '神权 · ' + (rank.wide ? '一对一 / 可大范围使用' : rank.scope)
+      : rank.tier + ' · ' + (rank.rank <= 6 ? '一对一决斗' : '辅助技能');
     text(ctx, note, 540, 1361, 23, gold, { align: 'center', width: 660 });
     frame(ctx, 1080, 1440);
     filigree(ctx, 1080, 1440);
@@ -365,7 +367,7 @@
     const [canvas, ctx] = createCanvas(1500, 2250);
     const god = path.ranks[9];
     const breakthrough = path.ranks[4];
-    const closing = path.ranks[8];
+    const overview = path.overview;
     background(ctx, 1500, 2250, path.color, god.pathIndex * 53);
     frame(ctx, 1500, 2250);
     text(ctx, '小岔的平行人生', 151, 119, 25, muted, { weight: 700 });
@@ -396,40 +398,45 @@
       { align: 'center', weight: 700, font: serif, width: leftW - 28 });
     text(ctx, '序列 0 · ' + path.name + '神座', left + leftW / 2, top + 810, 20, muted, { align: 'center' });
 
-    overviewPanel(ctx, left, 1171, leftW, 254, '途径特性', path.insight, { size: 30, maxLines: 3 });
-    overviewPanel(ctx, left, 1447, leftW, 295, '序列 5 · 质变', breakthrough.brief + '\n从这一阶起具备主动单挑能力。', { maxLines: 4 });
-    overviewPanel(ctx, left, 1764, leftW, 286, '序列 0 · 神权', god.brief + '\n' + god.scope, { maxLines: 4 });
+    overviewPanel(ctx, left, 1171, leftW, 254, '途径起点', overview.origin, { size: 28, maxLines: 3 });
+    overviewPanel(ctx, left, 1447, leftW, 295, '序列 5 · 质变',
+      breakthrough.powerName + '\n' + overview.breakthrough, { size: 26, maxLines: 4 });
+    overviewPanel(ctx, left, 1764, leftW, 286, '神国 · ' + god.kingdom.name,
+      overview.kingdom, { size: 26, maxLines: 4 });
 
     panel(ctx, mid, top, midW, 94, { fill: '#1c1913' });
     text(ctx, '晋升路线', mid + midW / 2, top + 63, 47, bright, { align: 'center', weight: 700 });
     for (const [index, entry] of path.ranks.entries()) {
       const y = 438 + 161 * index;
-      const milestone = entry.rank === 5 || entry.rank === 0;
+      const milestone = [0, 3, 5].includes(entry.rank);
       panel(ctx, mid, y, midW, 151, { accent: milestone, fill: milestone ? '#2a2115' : '#141a1b' });
       ctx.fillStyle = '#19170f';
       ctx.fillRect(mid + 11, y + 12, 88, 127);
       rule(ctx, mid + 101, y + 15, mid + 101, y + 136);
       text(ctx, '序列', mid + 54, y + 48, 22, gold, { align: 'center' });
       text(ctx, num(entry.rank), mid + 54, y + 105, 48, bright, { align: 'center', weight: 700, font: 'Georgia' });
-      text(ctx, entry.name, mid + 118, y + 51, 34, bright, { weight: 700, width: milestone ? 335 : 386 });
-      text(ctx, entry.brief, mid + 120, y + 95, 27, paper, { width: 381 });
-      const next = path.ranks[index + 1];
-      text(ctx, next ? '魔药 · ' + next.potion : '权柄 · ' + entry.scope,
-        mid + 120, y + 130, 23, gold, { width: 381 });
-      if (milestone) text(ctx, entry.rank === 0 ? '神座' : '质变', mid + midW - 18, y + 45, 22, gold, { align: 'right', weight: 700 });
+      text(ctx, entry.name, mid + 118, y + 44, 33, bright, { weight: 700, width: milestone ? 314 : 386 });
+      text(ctx, entry.brief, mid + 120, y + 76, 26, paper, { width: 381 });
+      text(ctx, '代价 · ' + entry.cardCost, mid + 120, y + 106, 23, paper, { width: 381 });
+      text(ctx, entry.nextPotion ? '魔药 · ' + entry.nextPotion : '神国 · ' + entry.kingdom.name,
+        mid + 120, y + 134, 23, gold, { width: 381 });
+      if (milestone) text(ctx, entry.tier, mid + midW - 18, y + 39, 20, gold, { align: 'right', weight: 700 });
     }
 
-    overviewPanel(ctx, right, top, rightW, 345, '一对一权能',
-      '序列 5 · ' + breakthrough.brief + '\n序列 1 · ' + closing.brief, { size: 28, maxLines: 5 });
-    overviewPanel(ctx, right, 697, rightW, 264, '典型信物',
-      (objects[path.key] || path.ranks.slice(1, 4).map(rank => rank.potion)).join('\n'),
-      { size: 29, maxLines: 3 });
-    overviewPanel(ctx, right, 983, rightW, 267, '晋升方式',
-      '每轮答完 12 道情境题。\n结算后饮下对应魔药，\n进入下一个序列。', { size: 27, maxLines: 3 });
-    overviewPanel(ctx, right, 1272, rightW, 380, '神权代价',
-      god.cost, { size: 28, maxLines: 6 });
-    overviewPanel(ctx, right, 1674, rightW, 376, '破解与边界',
-      god.release, { size: 27, maxLines: 6 });
+    const upgrades = path.ranks.slice(6).map(rank => {
+      const skill = rank.skills.find(entry => /武器|神器/.test(entry.type));
+      return '序列 ' + rank.rank + ' · ' + skill.name;
+    });
+    overviewPanel(ctx, right, top, rightW, 338, path.weapon.name,
+      upgrades.join('\n'), { size: 25, maxLines: 5 });
+    overviewPanel(ctx, right, 691, rightW, 303, '获得专属武器',
+      overview.acquisition, { size: 25, maxLines: 4 });
+    overviewPanel(ctx, right, 1017, rightW, 324, '神权 · ' + god.powerName,
+      overview.divinity, { size: 26, maxLines: 5 });
+    overviewPanel(ctx, right, 1364, rightW, 318, '神权代价',
+      overview.cost, { size: 27, maxLines: 5 });
+    overviewPanel(ctx, right, 1705, rightW, 345, god.wide ? '大范围使用' : '神战场景',
+      overview.ending, { size: 25, maxLines: 5 });
 
     divider(ctx, 154, 2080, 1192);
     text(ctx, '「' + god.motto + '」', 750, 2143, 38, bright,

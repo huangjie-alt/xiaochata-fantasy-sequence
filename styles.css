@@ -62,6 +62,12 @@
 .duel-scene h4 { color: #ffdfa1; margin: 0 0 9px; font-size: 1.05rem; }
 .duel-scene p { color: #f0e7d5; margin: 0; line-height: 1.78; font-size: 1rem; }
 .skill-name { margin: 0 0 8px; color: #f4d298; font-size: clamp(18px, 3vw, 22px); }
+.skill-type { display: inline-block; color: #d4b385; font-size: .82em; font-weight: 500; margin-inline-start: .5em; }
+.weapon-lore { margin: 0 0 22px; padding: 13px 16px; border-left: 3px solid #d1b47e; background: #171629; }
+.weapon-lore h4 { margin: 0; color: #ffdfa1; }
+.weapon-lore p { margin: 8px 0 0; color: #dedbe9; line-height: 1.75; }
+.extra-skill { border-top: 1px solid #d1b47e55; padding-top: 19px; margin-top: 18px; }
+.extra-skill-scene { margin: 11px 0 0; color: #f0e7d5; }
 .divine-lore { margin: 28px 0 0; padding: 0 18px; border: 1px solid #d1b47e70; background: #131324; }
 .divine-lore section { padding: 16px 0; }
 .divine-lore section + section { border-top: 1px solid #d1b47e43; }
