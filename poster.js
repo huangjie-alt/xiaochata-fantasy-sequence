@@ -37,6 +37,11 @@
         wrapped.push(line);
         line = '';
       } else if (line && ctx.measureText(line + char).width > width) {
+        if (/^[。，！？、；：）】」》]$/u.test(char)) {
+          // Chinese closing marks can hang into the panel's inner margin.
+          line += char;
+          continue;
+        }
         wrapped.push(line);
         line = char;
       } else {
@@ -346,11 +351,8 @@
     ].filter(Boolean).join('    /    ');
     text(ctx, cardDetails, 540, 1306, 27, gold, { align: 'center', width: 710 });
     text(ctx, '小岔的平行人生', 150, 95, 23, muted, { weight: 700 });
-    text(ctx, '异界序列档案', 930, 95, 23, muted, { align: 'right', weight: 700 });
-    const note = divine
-      ? '神权 · ' + (rank.wide ? '一对一 / 可大范围使用' : rank.scope)
-      : rank.tier + ' · ' + (rank.rank <= 6 ? '一对一决斗' : '辅助技能');
-    text(ctx, note, 540, 1361, 23, gold, { align: 'center', width: 660 });
+    text(ctx, (rank.category ? rank.category + '类 · ' : '') + (rank.domain || '暮钟诸陆'), 930, 95, 23, muted, { align: 'right', weight: 700 });
+    text(ctx, rank.motto, 540, 1361, 23, gold, { align: 'center', width: 860 });
     frame(ctx, 1080, 1440);
     filigree(ctx, 1080, 1440);
     return canvas;
@@ -371,7 +373,7 @@
     background(ctx, 1500, 2250, path.color, god.pathIndex * 53);
     frame(ctx, 1500, 2250);
     text(ctx, '小岔的平行人生', 151, 119, 25, muted, { weight: 700 });
-    text(ctx, '异界序列档案', 1349, 119, 25, muted, { align: 'right', weight: 700 });
+    text(ctx, (path.category ? path.category + '类 · ' : '') + (path.domain || '暮钟诸陆'), 1349, 119, 25, muted, { align: 'right', weight: 700 });
     rule(ctx, 151, 150, 486, 150);
     rule(ctx, 1014, 150, 1349, 150);
     diamond(ctx, 497, 150, 6);
@@ -431,9 +433,9 @@
       upgrades.join('\n'), { size: 25, maxLines: 5 });
     overviewPanel(ctx, right, 691, rightW, 303, '获得专属武器',
       overview.acquisition, { size: 25, maxLines: 4 });
-    overviewPanel(ctx, right, 1017, rightW, 324, '神权 · ' + god.powerName,
+    overviewPanel(ctx, right, 1017, rightW, 324, '权柄 · ' + god.powerName,
       overview.divinity, { size: 26, maxLines: 5 });
-    overviewPanel(ctx, right, 1364, rightW, 318, '神权代价',
+    overviewPanel(ctx, right, 1364, rightW, 318, '权柄代价',
       overview.cost, { size: 27, maxLines: 5 });
     overviewPanel(ctx, right, 1705, rightW, 345, god.wide ? '大范围使用' : '神战场景',
       overview.ending, { size: 25, maxLines: 5 });
