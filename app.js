@@ -1,14 +1,16 @@
 (function () {
   'use strict';
-  const { ROUND_SIZE, ROUND_COUNT, rounds, getPath, scoreRound, classify, styles } = window.ASCENSION;
-  const KEY = 'xiaochata-fantasy-ascension-v5';
+  const { ROUND_SIZE, ROUND_COUNT, rounds, getQuestion, getAssessment, getPath, scoreRound, classify, styles } = window.ASCENSION;
+  const KEY = 'xiaochata-fantasy-ascension-v10';
   const $ = (id) => document.getElementById(id);
   const blank = () => ({ completed: [], answers: Array(ROUND_SIZE).fill(null), index: 0, atResult: false });
   const isAnswer = (value) => Number.isInteger(value) && value >= 0 && value < 4;
   let state = load();
   let toastTimeout;
-  let resultArtRun = 0;
+  let stopResultArt = () => {};
+  let warmedCard;
   let posterZoomed = false;
+  let posterRequest;
 
   function load() {
     try {
@@ -27,6 +29,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* The quiz still works in memory. */ }
   }
   function show(screen, focusedId) {
+    if (screen !== 'result') stopResultArt();
     for (const id of ['home', 'quiz', 'result']) {
       $(id).hidden = screen !== id;
       $(id).classList.toggle('hidden', screen !== id);
@@ -43,6 +46,10 @@
   function renderHome() {
     const count = state.completed.length;
     const hasProgress = count > 0 || state.answers.some(isAnswer);
+    try {
+      const legacy = JSON.parse(localStorage.getItem('xiaochata-fantasy-ascension-v5'));
+      $('legacy-progress').hidden = !(legacy?.completed?.length || legacy?.answers?.some(isAnswer));
+    } catch { $('legacy-progress').hidden = true; }
     $('start').textContent = hasProgress ? (state.atResult ? '返回我的序列档案' : '继续答题') : '进入异界';
     $('home-progress').textContent = hasProgress
       ? '已保存本机进度 · 已结算 ' + count + ' / 10 轮'
@@ -60,7 +67,7 @@
   function renderQuestion() {
     const round = state.completed.length;
     const chapter = rounds[round];
-    const question = chapter.questions[state.index];
+    const question = getQuestion(round, state.index, state.answers);
     const path = round > 0 ? getPath(state.completed[0]) : null;
     $('chapter').textContent = '第 ' + (round + 1) + ' / 10 轮 · ' + (path ? path.name + '途径 · 晋升序列 ' + (9 - round) : '初入异界');
     $('chapter-title').textContent = chapter.title;
@@ -86,6 +93,9 @@
       label.textContent = text;
       option.append(letter, label);
       option.addEventListener('click', () => {
+        if (round === 0 && state.index <= 8 && isAnswer(state.answers[state.index]) && state.answers[state.index] !== index) {
+          state.answers.fill(null, Math.max(8, state.index + 1));
+        }
         state.answers[state.index] = index;
         [...group.children].forEach((button, ordinal) => button.setAttribute('aria-pressed', String(ordinal === index)));
         updateProgress();
@@ -95,6 +105,15 @@
     });
     updateProgress();
     show('quiz', 'question');
+    if (path && state.index === Math.floor(ROUND_SIZE / 2) && typeof Image === 'function'
+      && !navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType || '')) {
+      const source = previewUrl(path.ranks[round]);
+      if (warmedCard?.getAttribute('src') !== source) {
+        warmedCard = new Image();
+        warmedCard.fetchPriority = 'low';
+        warmedCard.src = source;
+      }
+    }
   }
   function current() {
     const path = getPath(state.completed[0]);
@@ -216,10 +235,12 @@
   function renderResult() {
     const { path, round, rank } = current();
     const nextRank = path.ranks[round + 1];
+    const assessment = getAssessment(state.completed[0]);
+    $('result-reason').textContent = assessment.note;
     $('result-heading').textContent = '序列 ' + rank.rank + ' · ' + rank.name;
-    $('result-intro').textContent = nextRank
+    $('result-intro').textContent = assessment.categoryLabel + '类 · ' + (nextRank
       ? path.name + '途径 · 第 ' + (round + 1) + ' 轮结算' + (rank.rank === 5 ? ' · 权能发生质变' : '')
-      : path.name + '途径 · 登临神座 · 10 轮已完成';
+      : path.name + '途径 · 登临神座 · 10 轮已完成');
     renderResultArt(path, rank);
     renderLore(path, rank);
     $('promotion').hidden = !nextRank;
@@ -232,65 +253,222 @@
     renderArchive(path, round);
     show('result', 'result-heading');
   }
+  const imageVersion = '10';
+  const pocketSheets = new Map();
+  const imageUrl = (file, retry = false) =>
+    file + '?v=' + imageVersion + (retry ? '&retry=' + Date.now() : '');
+
+  function compactImages() {
+    const connection = navigator.connection;
+    return window.matchMedia('(max-width: 600px)').matches || connection?.saveData
+      || /2g/.test(connection?.effectiveType || '');
+  }
+
+  function previewUrl(rank, compact = compactImages(), retry = false) {
+    return imageUrl('./' + (compact ? 'cards-mobile/' : 'cards-preview/') + rank.id + '.webp', retry);
+  }
+
+  function originalUrl(rank) {
+    return imageUrl('./cards/' + rank.id + '.png');
+  }
+
+  function loadImage(source, timeout, signal) {
+    return new Promise((resolve, reject) => {
+      const warm = warmedCard && warmedCard.getAttribute('src') === source;
+      const image = warm ? warmedCard : new Image();
+      if (warm) warmedCard = null;
+      function cleanup() {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', fail);
+        image.onload = image.onerror = null;
+      }
+      function fail() {
+        cleanup();
+        image.removeAttribute('src');
+        reject(new Error('图片暂不可用'));
+      }
+      const timer = setTimeout(fail, timeout);
+      image.onload = () => {
+        if (!image.naturalWidth) return fail();
+        cleanup();
+        resolve(image);
+      };
+      image.onerror = fail;
+      signal.addEventListener('abort', fail, { once: true });
+      if (signal.aborted) fail();
+      else if (warm && image.complete && image.naturalWidth) image.onload();
+      else if (!warm || image.complete) image.src = source;
+    });
+  }
+
+  // Move the loaded image into the document. Reassigning src can start a second
+  // request in WebViews when the host has disabled its HTTP cache.
+  function displayImage(id, image) {
+    const previous = $(id);
+    image.id = id;
+    image.alt = previous.alt;
+    for (const attribute of ['width', 'height']) {
+      if (previous.hasAttribute(attribute)) image.setAttribute(attribute, previous.getAttribute(attribute));
+    }
+    previous.replaceWith(image);
+  }
+
+  function posterBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(URL.createObjectURL(blob)) : reject(new Error('无法生成图像')), 'image/png');
+    });
+  }
+
   function renderResultArt(path, rank) {
-    const invocation = ++resultArtRun;
+    stopResultArt();
+    const cardId = 'result-nameplate';
+    const overviewId = 'pathway-image';
+    const summary = $('card-summary');
+    const figure = summary.closest('figure');
+    figure.classList.remove('show-original');
+    summary.querySelector('canvas')?.remove();
+    const active = new Map();
+    const blobUrls = [];
+    let overviewObserver;
     const isGod = rank.rank === 0;
+
+    function startRequest(id) {
+      active.get(id)?.abort();
+      const controller = new AbortController();
+      active.set(id, controller);
+      return controller.signal;
+    }
+
+    stopResultArt = () => {
+      active.forEach(controller => controller.abort());
+      overviewObserver?.disconnect();
+      blobUrls.forEach(url => URL.revokeObjectURL(url));
+    };
+
+    $(cardId).alt = rank.subtitle + ' · ' + rank.name + ' · ' + rank.brief + ' · 代价 ' + rank.cardCost;
+    $('card-summary-path').textContent = path.name + '途径 · 序列 ' + rank.rank;
+    $('card-summary-title').textContent = rank.name;
+    $('card-summary-power').textContent = rank.brief;
+    $(overviewId).alt = path.name + '途径完整图鉴，从序列 9 到序列 0 的技能、代价、魔药与专属武器进阶';
+    for (const id of [cardId, overviewId]) {
+      $(id).hidden = true;
+      $(id).removeAttribute('src');
+      delete $(id).dataset.fallbackDownload;
+    }
+    summary.hidden = false;
     $('pathway-result').hidden = !isGod;
-    const views = [{
-      image: $('result-nameplate'), caption: $('nameplate-caption'), save: $('save'),
-      alt: rank.subtitle + ' · ' + rank.name + ' · ' + rank.brief + ' · 代价 ' + rank.cardCost,
-      source: './cards/' + rank.id + '.png',
-      label: '专属人物卡', render: art => window.drawAscensionPoster(rank, art),
-      ready: '可直接截图，或保存 1080 × 1440 PNG。',
-    }];
-    if (isGod) {
-      views.push({
-        image: $('pathway-image'), caption: $('pathway-caption'), save: $('save-pathway'),
-        alt: path.name + '途径完整图鉴，从序列 9 到序列 0 的技能、代价、魔药与专属武器进阶',
-        label: '完整途径图鉴', render: art => window.drawPathOverview(path, art),
-        ready: '图鉴含十阶技能、晋升魔药、代价与武器成长，可放大或下载原图。',
-      });
-    }
-    for (const view of views) {
-      view.image.alt = view.alt;
-      view.image.hidden = true;
-      view.image.removeAttribute('src');
-      view.save.disabled = true;
-      view.caption.textContent = (view.source ? '正在加载' : '正在生成') + view.label + '…';
-    }
+    $('save').disabled = false;
+    $('save-pathway').disabled = !isGod;
+    $('retry-overview').hidden = true;
+    $('pathway-caption').textContent = '滚动至此可查看途径图鉴。';
 
-    let artwork;
-    const isCurrentResult = () => invocation === resultArtRun && state.atResult;
-    function reveal(view) {
-      view.image.hidden = false;
-      view.caption.textContent = view.ready;
-      view.save.disabled = false;
-    }
-
-    async function loadView(view) {
-      if (view.source && typeof view.image.decode === 'function') {
+    async function loadPreview(overview, retry = false) {
+      const id = overview ? overviewId : cardId;
+      const caption = $(overview ? 'pathway-caption' : 'nameplate-caption');
+      const retryButton = $(overview ? 'retry-overview' : 'retry-card');
+      const signal = startRequest(id);
+      let pocketStarted = false;
+      let fullPreviewFailed = false;
+      const pocketCaption = '已显示轻量人物图，可重试清晰卡面或继续答题。';
+      async function showPocket() {
+        if (overview || pocketStarted || signal.aborted || summary.hidden) return;
+        pocketStarted = true;
         try {
-          view.image.src = view.source;
-          await view.image.decode();
-          if (isCurrentResult()) reveal(view);
-          return;
-        } catch { /* Draw the card locally if its published PNG cannot be loaded. */ }
+          let sheet = pocketSheets.get(path.key);
+          if (!sheet) {
+            sheet = await loadImage(imageUrl('./pocket-art/' + path.key + '.webp', retry), 7500, signal);
+            if (signal.aborted) return;
+            pocketSheets.set(path.key, sheet);
+          }
+          if (summary.hidden || figure.classList.contains('show-original') || summary.querySelector('canvas')) return;
+          const tile = document.createElement('canvas');
+          tile.width = sheet.naturalWidth / 10;
+          tile.height = sheet.naturalHeight;
+          tile.setAttribute('aria-hidden', 'true');
+          tile.getContext('2d').drawImage(sheet, (9-rank.rank)*tile.width, 0, tile.width, tile.height,
+            0, 0, tile.width, tile.height);
+          summary.prepend(tile);
+          if (fullPreviewFailed) caption.textContent = pocketCaption;
+        } catch { /* Text stays available even when the entire image host is offline. */ }
       }
-      if (!isCurrentResult()) return;
+      retryButton.hidden = true;
+      caption.textContent = overview ? '正在加载途径图鉴…' : '正在加载人物卡，可先阅读下方技能。';
+      const pocketTimer = overview ? null : setTimeout(showPocket, pocketSheets.has(path.key) ? 0 : 1400);
+      const showSlowHint = setTimeout(() => {
+        if (signal.aborted) return;
+        caption.textContent = '网络较慢，可先阅读档案或重新加载图片。';
+        retryButton.hidden = false;
+      }, 3500);
+
       try {
-        if (typeof Image === 'function' && !artwork) artwork = window.loadAscensionArt(rank);
-        const art = artwork ? await artwork : null;
-        if (isCurrentResult()) {
-          view.image.src = view.render(art).toDataURL('image/png');
-          reveal(view);
+        const compact = compactImages();
+        const sources = overview
+          ? [imageUrl('./overview-preview/' + path.key + '.webp', retry)]
+          : [previewUrl(rank, compact, retry), previewUrl(rank, !compact, retry)];
+        for (const source of sources) {
+          try {
+            const image = await loadImage(source, 8500, signal);
+            if (signal.aborted) return;
+            displayImage(id, image);
+            if (!overview) { figure.classList.remove('show-original'); summary.hidden = true; }
+            caption.textContent = overview ? '可放大阅读或保存完整图鉴。' : '可截图分享，保存按钮可打开高清人物卡。';
+            return;
+          } catch {
+            if (signal.aborted) return;
+          }
         }
+
+        // Both the static cards and the original illustrations are local to the
+        // release. The PNG generator also works when only the illustration survived.
+        const art = await loadImage(imageUrl(rank.portrait, retry), 10000, signal);
+        if (signal.aborted) return;
+        if (!overview) {
+          displayImage(id, art);
+          figure.classList.add('show-original');
+          summary.hidden = false;
+          caption.textContent = '已显示人物原画，正在合成卡面。';
+        }
+        const canvas = overview ? window.drawPathOverview(path, art) : window.drawAscensionPoster(rank, art);
+        const url = await posterBlob(canvas);
+        if (signal.aborted) { URL.revokeObjectURL(url); return; }
+        blobUrls.push(url);
+        const image = await loadImage(url, 5000, signal);
+        if (signal.aborted) return;
+        displayImage(id, image);
+        image.dataset.fallbackDownload = url;
+        if (!overview) { figure.classList.remove('show-original'); summary.hidden = true; }
+        caption.textContent = overview ? '已生成备用图鉴，可放大或保存。' : '已显示备用人物卡，可保存高清原图。';
       } catch {
-        if (!isCurrentResult()) return;
-        view.image.removeAttribute('src');
-        view.caption.textContent = view.label + '暂未载入。刷新页面后可以重试。';
+        if (signal.aborted) return;
+        fullPreviewFailed = true;
+        showPocket();
+        caption.textContent = !$(id).hidden ? '已显示人物原画，完整卡面可重试。'
+          : (overview ? '图鉴暂未载入。下方可查看十阶完整档案。'
+            : summary.querySelector('canvas') ? pocketCaption : '图片暂未载入，结果已保存，可以继续答题。');
+        retryButton.hidden = false;
+      } finally {
+        clearTimeout(pocketTimer);
+        clearTimeout(showSlowHint);
+        if (!signal.aborted && !$(id).hidden && (overview || summary.hidden)) retryButton.hidden = true;
       }
     }
-    for (const view of views) loadView(view);
+
+    $('retry-card').onclick = () => loadPreview(false, true);
+    $('retry-overview').onclick = () => loadPreview(true, true);
+    loadPreview(false);
+
+    if (isGod) {
+      if ('IntersectionObserver' in window) {
+        overviewObserver = new IntersectionObserver(entries => {
+          if (!entries.some(entry => entry.isIntersecting)) return;
+          overviewObserver.disconnect();
+          loadPreview(true);
+        }, { rootMargin: '160px' });
+        overviewObserver.observe($('pathway-result'));
+      } else {
+        loadPreview(true);
+      }
+    }
   }
 
   $('start').addEventListener('click', () => state.atResult ? renderResult() : renderQuestion());
@@ -369,24 +547,78 @@
     const { rank, path } = current();
     const image = $(isPathway ? 'pathway-image' : 'result-nameplate');
     const dialog = $('poster-dialog');
+    const help = $('poster-dialog-help');
+    const download = $('poster-download');
+    const source = isPathway ? imageUrl('./overviews/' + path.key + '.png') : originalUrl(rank);
+    const size = isPathway ? '1500 × 2250' : '1080 × 1440';
+    posterRequest?.abort();
+    posterRequest = new AbortController();
+    const { signal } = posterRequest;
     $('poster-dialog-title').textContent = isPathway ? path.name + '途径图鉴' : rank.name + '人物卡';
-    $('poster-dialog-help').textContent = isPathway
-      ? '点「放大看字」后可拖动阅读，或下载 1500 × 2250 原图。'
-      : '可直接截图、长按保存，或下载 1080 × 1440 原图。';
+    help.textContent = '正在打开高清原图，也可以直接点「下载 PNG」。';
     $('poster-zoom').hidden = !isPathway;
     dialog.classList.toggle('poster-dialog--overview', isPathway);
     setPosterZoom(false);
-    $('poster-image').src = image.src;
-    $('poster-image').alt = image.alt;
-    $('poster-download').href = image.src;
-    $('poster-download').download = isPathway
+    const poster = $('poster-image');
+    poster.hidden = image.hidden;
+    if (image.hidden) poster.removeAttribute('src');
+    else poster.src = image.currentSrc || image.src;
+    poster.alt = image.alt;
+    download.href = source;
+    download.textContent = '下载 PNG';
+    download.download = isPathway
       ? path.name + '途径-完整图鉴.png' : rank.path + '途径-序列' + rank.rank + '-' + rank.name + '.png';
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+    loadImage(source, 35000, signal).then(original => {
+      if (signal.aborted || !dialog.open) return;
+      displayImage('poster-image', original);
+      help.textContent = '可长按保存，或下载 ' + size + ' 高清原图。';
+    }).catch(async () => {
+      if (signal.aborted || !dialog.open) return;
+      if (image.dataset.fallbackDownload) {
+        download.href = image.dataset.fallbackDownload;
+        help.textContent = '已准备好本机生成的高清 PNG。';
+        return;
+      }
+      help.textContent = '正在用原画恢复高清图。';
+      try {
+        const art = await loadImage(imageUrl(rank.portrait), 9000, signal);
+        if (signal.aborted) return;
+        const canvas = isPathway ? window.drawPathOverview(path, art) : window.drawAscensionPoster(rank, art);
+        const generated = await posterBlob(canvas);
+        if (signal.aborted) { URL.revokeObjectURL(generated); return; }
+        signal.addEventListener('abort', () => URL.revokeObjectURL(generated), { once: true });
+        const replacement = await loadImage(generated, 5000, signal);
+        if (signal.aborted || !dialog.open) return;
+        displayImage('poster-image', replacement);
+        download.href = generated;
+        help.textContent = '已准备好本机生成的高清 PNG。';
+      } catch {
+        if (signal.aborted || !dialog.open) return;
+        if (!image.hidden && image.src && image.src.includes('.webp')) {
+          download.href = image.currentSrc || image.src;
+          download.download = download.download.replace(/\.png$/, '.webp');
+          download.textContent = '下载当前预览图';
+          help.textContent = '高清原图暂未载入，可先保存当前预览图。';
+          return;
+        }
+        help.textContent = '高清原图暂未载入，可点击「下载 PNG」重新获取。';
+      }
+    });
   }
   $('save').addEventListener('click', () => openPoster(false));
   $('save-pathway').addEventListener('click', () => openPoster(true));
   $('poster-zoom').addEventListener('click', () => setPosterZoom(!posterZoomed));
-  $('close-poster').addEventListener('click', () => $('poster-dialog').close());
+  $('close-poster').addEventListener('click', () => {
+    posterRequest?.abort();
+    const dialog = $('poster-dialog');
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  });
+  $('poster-dialog').addEventListener('close', () => posterRequest?.abort());
 
   renderHome();
 })();

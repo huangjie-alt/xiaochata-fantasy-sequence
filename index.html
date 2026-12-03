@@ -4,29 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111126">
-  <meta name="description" content="12 条原创魔幻途径，每 12 题解锁一张序列卡，从序列 9 自选是否晋升至序列 0。">
-  <title>穿越到魔幻世界，测测你的序列天赋｜小岔的平行人生</title>
-  <link rel="stylesheet" href="styles.css?v=9">
-  <script src="stage-lore.js" defer></script>
-  <script src="path-lore.js?v=9" defer></script>
-  <script src="paths.js?v=9" defer></script>
-  <script src="rounds.js" defer></script>
-  <script src="poster.js?v=9" defer></script>
-  <script src="app.js?v=9-cards" defer></script>
+  <meta name="description" content="走进暮钟诸陆，在故事里作出选择，发现你的职业途径，收集序列 9 到 0 的人物卡。">
+  <title>暮钟诸陆 · 你的职业途径｜小岔的平行人生</title>
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script src="stage-lore.js?v=10" defer></script>
+  <script src="path-lore.js?v=10" defer></script>
+  <script src="paths.js?v=10" defer></script>
+  <script src="question-bank-chapters.js?v=10" defer></script>
+  <script src="rounds.js?v=10" defer></script>
+  <script src="poster.js?v=10" defer></script>
+  <script src="app.js?v=10" defer></script>
 </head>
 <body>
   <div class="page-noise" aria-hidden="true"></div>
   <header class="topbar">
     <div class="brand"><span class="brand-seal" aria-hidden="true">岔</span><span>小岔的平行人生<small>支线档案员小岔</small></span></div>
-    <span class="volume">异界档案</span>
+    <span class="volume">暮钟诸陆</span>
   </header>
   <main id="main">
     <section id="home" class="screen home" aria-labelledby="home-title">
       <div class="home-copy">
         <h1 id="home-title">门已开启。<br>你的<span>途径</span>，<br>尚未命名。</h1>
-        <p class="intro">答完 <strong>12 道题</strong>，解锁你的途径和序列 9 人物卡。饮下魔药继续晋升，序列 5 掌握决斗权能，序列 0 解锁整条途径的图鉴。</p>
+        <p class="intro">在暮钟诸陆，答完 <strong>12 道情境题</strong>，发现你的职业途径，领取第一张人物卡。你可以停在这里，也可以继续晋升，直到序列 0。</p>
         <div class="home-actions"><button id="start" class="button button-primary" type="button">进入异界</button><span id="home-progress">全程最多 120 题<br>序列 0 解锁完整路径档案</span></div>
         <p class="small-note">无需登录 · 进度保存在本机<br>架空故事测试，仅供娱乐。</p>
+        <a id="legacy-progress" class="button button-ghost" href="v9/" hidden>继续我在旧版的进度</a>
       </div>
       <div class="portal-wrap" aria-hidden="true"><div class="portal-ring ring-one"></div><div class="portal-ring ring-two"></div><div class="portal-core"><div class="portal-moon"></div><div class="portal-gate"></div><div class="portal-path"></div><span class="portal-glyph">✦</span></div></div>
     </section>
@@ -45,18 +47,20 @@
     </section>
     <section id="result" class="screen result hidden" aria-labelledby="result-heading" hidden>
       <div class="result-intro"><h2 id="result-heading" tabindex="-1"></h2><p id="result-intro"></p></div>
+      <p id="result-reason" class="archive-insight"></p>
       <figure class="nameplate">
+        <div id="card-summary" class="card-summary" hidden><span id="card-summary-path"></span><strong id="card-summary-title"></strong><p id="card-summary-power"></p></div>
         <img id="result-nameplate" width="1080" height="1440" alt="" hidden>
         <figcaption id="nameplate-caption" class="nameplate-caption" role="status"></figcaption>
       </figure>
-      <div class="result-actions nameplate-actions"><button id="save" class="button button-outline" type="button" disabled>保存 3:4 人物卡</button><button id="copy" class="button button-ghost" type="button">复制结果文案</button></div>
+      <div class="result-actions nameplate-actions"><button id="retry-card" class="button button-ghost" type="button" hidden>重新加载卡图</button><button id="save" class="button button-outline" type="button" disabled>保存高清人物卡</button><button id="copy" class="button button-ghost" type="button">复制结果文案</button></div>
       <section id="pathway-result" class="pathway-result" aria-labelledby="pathway-poster-title" hidden>
         <h3 id="pathway-poster-title">我的完整途径图鉴</h3>
         <figure class="pathway-sheet">
           <img id="pathway-image" width="1500" height="2250" alt="" hidden>
           <figcaption id="pathway-caption" class="nameplate-caption" role="status"></figcaption>
         </figure>
-        <div class="result-actions nameplate-actions"><button id="save-pathway" class="button button-primary" type="button" disabled>放大或保存途径图鉴</button></div>
+        <div class="result-actions nameplate-actions"><button id="retry-overview" class="button button-ghost" type="button" hidden>重新加载图鉴</button><button id="save-pathway" class="button button-primary" type="button" disabled>放大或保存途径图鉴</button></div>
       </section>
       <section class="power-lore" aria-labelledby="lore-heading">
         <h3 id="lore-heading">序列技能</h3>
