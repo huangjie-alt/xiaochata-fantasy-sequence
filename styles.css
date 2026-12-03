@@ -61,6 +61,17 @@
 }
 .duel-scene h4 { color: #ffdfa1; margin: 0 0 9px; font-size: 1.05rem; }
 .duel-scene p { color: #f0e7d5; margin: 0; line-height: 1.78; font-size: 1rem; }
+.skill-name { margin: 0 0 8px; color: #f4d298; font-size: clamp(18px, 3vw, 22px); }
+.divine-lore { margin: 28px 0 0; padding: 0 18px; border: 1px solid #d1b47e70; background: #131324; }
+.divine-lore section { padding: 16px 0; }
+.divine-lore section + section { border-top: 1px solid #d1b47e43; }
+.divine-lore h4 { color: #ffdfa1; margin: 0 0 8px; font-size: 1.05rem; }
+.divine-lore p, .path-roots dd, .path-roots p { color: #dedbe9; margin: 0; line-height: 1.75; }
+.path-roots { border-top: 1px solid #d1b47e55; padding-top: 16px; margin-top: 25px; }
+.path-roots summary { cursor: pointer; color: #f0cd90; }
+.path-roots p, .path-roots dl { margin: 12px 0 0; }
+.path-roots dl div + div { margin-top: 10px; }
+.path-roots dt { font-weight: 650; color: #f3d29d; }
 .rank-history li details { grid-column: 2; color: #e5c891; }
 .rank-history li details summary { cursor: pointer; font-size: .95rem; line-height: 1.7; }
 .rank-history li details p { margin: 8px 0 0; color: #dedbe9; white-space: pre-line; }
